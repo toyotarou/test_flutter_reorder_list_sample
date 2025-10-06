@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+//////////////////////////////////////////////////
+//////////////////////////////////////////////////
+
 void main() {
   runApp(const MyApp());
 }
 
-/////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////
+//////////////////////////////////////////////////
+//////////////////////////////////////////////////
 
 class StationSpot {
   const StationSpot(this.name, this.latLng);
@@ -16,8 +19,8 @@ class StationSpot {
   final LatLng latLng;
 }
 
-/////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////
+//////////////////////////////////////////////////
+//////////////////////////////////////////////////
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -32,8 +35,8 @@ class MyApp extends StatelessWidget {
   }
 }
 
-/////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////
+//////////////////////////////////////////////////
+//////////////////////////////////////////////////
 
 class YamanoteDemoPage extends StatefulWidget {
   const YamanoteDemoPage({super.key});
@@ -54,21 +57,20 @@ class _YamanoteDemoPageState extends State<YamanoteDemoPage> {
 
   final MapController _mapController = MapController();
 
-  ///
   @override
   Widget build(BuildContext context) {
     final LatLng initialCenter = _stations.first.latLng;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('山手線: 池袋 → 渋谷（並べ替えでポリライン更新）'),
+        title: const Text('池袋→有楽町→渋谷→鶯谷→品川→渋谷（ドラッグで順序変更）'),
         actions: <Widget>[IconButton(tooltip: '初期順に戻す', onPressed: _resetOrder, icon: const Icon(Icons.refresh))],
       ),
       body: Stack(
         children: <Widget>[
           FlutterMap(
             mapController: _mapController,
-            options: MapOptions(initialCenter: initialCenter),
+            options: MapOptions(initialCenter: initialCenter, initialZoom: 12.5),
             children: <Widget>[
               TileLayer(
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -105,7 +107,6 @@ class _YamanoteDemoPageState extends State<YamanoteDemoPage> {
 
           _ReorderBottomSheet(
             stations: _stations,
-
             onReorder: (int oldIndex, int newIndex) => _onReorderStations(oldIndex, newIndex),
           ),
         ],
@@ -113,11 +114,14 @@ class _YamanoteDemoPageState extends State<YamanoteDemoPage> {
     );
   }
 
-  ///
   void _onReorderStations(int oldIndex, int newIndex) {
     setState(() {
       if (newIndex > oldIndex) {
         newIndex -= 1;
+      }
+
+      if (oldIndex == 0 || newIndex == 0) {
+        return;
       }
 
       final StationSpot moved = _stations.removeAt(oldIndex);
@@ -128,8 +132,11 @@ class _YamanoteDemoPageState extends State<YamanoteDemoPage> {
     _fitToPolyline();
   }
 
-  ///
   void _fitToPolyline() {
+    if (_stations.isEmpty) {
+      return;
+    }
+
     final LatLngBounds bounds = LatLngBounds.fromPoints(_stations.map((StationSpot e) => e.latLng).toList());
 
     _mapController.fitCamera(
@@ -137,7 +144,6 @@ class _YamanoteDemoPageState extends State<YamanoteDemoPage> {
     );
   }
 
-  ///
   void _resetOrder() {
     setState(() {
       _stations
@@ -151,54 +157,46 @@ class _YamanoteDemoPageState extends State<YamanoteDemoPage> {
           StationSpot('渋谷', LatLng(35.65803, 139.70164)),
         ]);
     });
+
     _fitToPolyline();
   }
 }
 
-/////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////
+//////////////////////////////////////////////////
+//////////////////////////////////////////////////
 
 class _NumberedPin extends StatelessWidget {
   const _NumberedPin({required this.number, required this.label});
 
   final int number;
+
   final String label;
 
-  ///
   @override
   Widget build(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
-
       children: <Widget>[
         Container(
           padding: const EdgeInsets.all(6),
-
           decoration: BoxDecoration(
             color: Colors.green.withOpacity(0.9),
             borderRadius: BorderRadius.circular(20),
             boxShadow: const <BoxShadow>[BoxShadow(blurRadius: 6, spreadRadius: 1, offset: Offset(0, 2))],
           ),
-
           child: Text(
             '$number',
             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
           ),
         ),
         const SizedBox(height: 2),
-        // 駅名ラベル
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-
           decoration: BoxDecoration(color: Colors.black.withOpacity(0.6), borderRadius: BorderRadius.circular(6)),
-
           child: Text(
             label,
-
             maxLines: 1,
-
             overflow: TextOverflow.ellipsis,
-
             style: const TextStyle(color: Colors.white, fontSize: 10),
           ),
         ),
@@ -207,8 +205,8 @@ class _NumberedPin extends StatelessWidget {
   }
 }
 
-/////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////
+//////////////////////////////////////////////////
+//////////////////////////////////////////////////
 
 class _ReorderBottomSheet extends StatelessWidget {
   const _ReorderBottomSheet({required this.stations, required this.onReorder});
@@ -222,39 +220,60 @@ class _ReorderBottomSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.bottomCenter,
-
       child: FractionallySizedBox(
         widthFactor: 1,
-
         heightFactor: 0.35,
-
         child: Card(
           margin: const EdgeInsets.all(12),
-
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-
           elevation: 8,
-
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: ReorderableListView.builder(
-              onReorder: (int oldIndex, int newIndex) => onReorder(oldIndex, newIndex),
+              proxyDecorator: (Widget child, int index, Animation<double> animation) {
+                final ThemeData theme = Theme.of(context);
+                return AnimatedBuilder(
+                  animation: animation,
+                  builder: (BuildContext context, _) {
+                    return Material(
+                      elevation: 8 * animation.value,
+                      color: Colors.transparent,
+                      child: Theme(
+                        data: theme.copyWith(
+                          textTheme: theme.textTheme.apply(bodyColor: Colors.red, displayColor: Colors.red),
+                          listTileTheme: const ListTileThemeData(textColor: Colors.red, iconColor: Colors.red),
+                        ),
+                        child: child,
+                      ),
+                    );
+                  },
+                );
+              },
+
+              onReorder: (int oldIndex, int newIndex) {
+                if (oldIndex == 0 || newIndex == 0) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('最初のスポットは並べ替えできません。')));
+                  return;
+                }
+
+                onReorder(oldIndex, newIndex);
+              },
 
               buildDefaultDragHandles: false,
-
               itemCount: stations.length,
-
               itemBuilder: (BuildContext context, int index) {
                 final StationSpot s = stations[index];
+
+                final bool isLocked = index == 0;
 
                 return ListTile(
                   // ignore: always_specify_types
                   key: ValueKey('station-${s.name}-$index'),
 
-                  leading: ReorderableDragStartListener(index: index, child: const Icon(Icons.drag_handle)),
-
+                  leading: isLocked
+                      ? const Icon(Icons.lock, color: Colors.grey)
+                      : ReorderableDragStartListener(index: index, child: const Icon(Icons.drag_handle)),
                   title: Text('${index + 1}. ${s.name}'),
-
                   subtitle: Text(
                     'lat: ${s.latLng.latitude.toStringAsFixed(5)}, '
                     'lng: ${s.latLng.longitude.toStringAsFixed(5)}',
